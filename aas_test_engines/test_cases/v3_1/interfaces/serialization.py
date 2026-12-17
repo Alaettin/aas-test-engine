@@ -27,6 +27,8 @@ class GenerateSerializationSuite(ApiTestSuite):
                 "submodelIds": submodel_id,
                 "includeConceptDescriptions": include_cds,
             },
+            # The response is decoded as JSON, so ask for JSON instead of the server's default format
+            headers={"Accept": "application/json"},
         )
         return invoke_and_decode(self.client, request, reflection, status)
 

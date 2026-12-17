@@ -16,7 +16,11 @@ Changes in this fork, starting December 2026:
 - Version switch 3.0/3.1 for files and API, default 3.1, check_file --version
 - Fixes in shared and 3.0 code (XML element checks, submodel templates for
   single classes, reflection of forward references across versions,
-  check_xml_file model_type, 3.0 model tests that were never run)
+  check_xml_file model_type, 3.0 model tests that were never run, --header
+  values that were never sent, GenerateSerializationByIds without an Accept
+  header)
+- 3.1 submodel element path suites take their paths from GetSubmodel instead
+  of GetAllSubmodelElements
 - Test data for 3.1 from aas-core-works/aas-core-testdatagen
 - Azure DevOps step template in ci/azure-pipelines
 - README, NOTICE and package metadata

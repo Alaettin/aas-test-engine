@@ -28,6 +28,8 @@ SHELL = {
     "assetInformation": {"assetKind": "Instance", "globalAssetId": ASSET_ID},
     "submodels": [{"type": "ModelReference", "keys": [{"type": "Submodel", "value": SUBMODEL_ID}]}],
 }
+PROPERTY = {"modelType": "Property", "idShort": "prop1", "valueType": "xs:string", "value": "x"}
+SUBMODEL = {"modelType": "Submodel", "id": SUBMODEL_ID, "idShort": "sm1", "submodelElements": [PROPERTY]}
 SHELL_REFERENCE = {"type": "ModelReference", "keys": [{"type": "AssetAdministrationShell", "value": AAS_ID}]}
 ERROR = {"messages": [{"messageType": "Error", "text": "error"}]}
 
@@ -39,8 +41,13 @@ def _decode_id(segment: str) -> Optional[str]:
         return None
 
 
+def _b64(value: str) -> str:
+    return base64.urlsafe_b64encode(value.encode()).decode().strip("=")
+
+
 class _Handler(BaseHTTPRequestHandler):
     requests: List[str] = []
+    headers_seen: List[dict] = []
 
     def log_message(self, *args):
         pass
@@ -49,6 +56,14 @@ class _Handler(BaseHTTPRequestHandler):
         data = json.dumps(body).encode()
         self.send_response(status)
         self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_text(self, status: int, content_type: str, text: str):
+        data = text.encode()
+        self.send_response(status)
+        self.send_header("content-type", content_type)
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -63,7 +78,22 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         _Handler.requests.append(f"GET {path}")
+        _Handler.headers_seen.append(dict(self.headers))
         parts = path.strip("/").split("/")
+        if path == "/serialization":
+            if self.headers.get("Accept") != "application/json":
+                return self._send_text(200, "application/xml", "<environment/>")
+            return self._send(200, {"assetAdministrationShells": [SHELL], "submodels": [SUBMODEL]})
+        if parts[0] == "submodels" and len(parts) >= 2:
+            if _decode_id(parts[1]) != SUBMODEL_ID:
+                return self._send(404, ERROR)
+            rest = parts[2:]
+            if rest == []:
+                return self._send(200, SUBMODEL)
+            if rest == ["submodel-elements", "prop1"]:
+                return self._send(200, PROPERTY)
+            # no GET .../submodel-elements: a server without the list operation
+            return self._send(404, ERROR)
         if path == "/description":
             return self._send(200, {"profiles": [PREFIX + "DiscoveryServiceSpecification/SSP-002"]})
         if parts[0] in ("shells", "lookup") and len(parts) >= 2:
@@ -117,15 +147,18 @@ class ApiV31Test(TestCase):
 
     def setUp(self):
         _Handler.requests = []
+        _Handler.headers_seen = []
 
-    def run_suite(self, suite: str, filter: Optional[str] = None, **start_ids):
+    def run_suite(
+        self, suite: str, filter: Optional[str] = None, client: Optional[http.HttpClient] = None, **start_ids
+    ):
         conf = config.CheckApiConfig(
             suite=PREFIX + suite,
             version="3.1",
             filter=config.TestCaseFilter(filter) if filter else None,
             **start_ids,
         )
-        return api.execute_tests(http.HttpClient(self.host), conf)
+        return api.execute_tests(client or http.HttpClient(self.host), conf)
 
     def test_discovery(self):
         result, mat = self.run_suite("DiscoveryServiceSpecification/SSP-002", aas_id=AAS_ID, asset_id=ASSET_ID)
@@ -173,3 +206,29 @@ class ApiV31Test(TestCase):
         )
         with self.assertRaises(AasTestToolsException):
             api.execute_tests(http.HttpClient(self.host), conf)
+
+    def test_element_by_path_without_element_list(self):
+        self.run_suite(
+            "SubmodelRepositoryServiceSpecification/SSP-002",
+            filter="GetSubmodelElementByPath",
+            submodel_id=SUBMODEL_ID,
+        )
+        self.assertIn(f"GET /submodels/{_b64(SUBMODEL_ID)}/submodel-elements/prop1", _Handler.requests)
+        self.assertNotIn(f"GET /submodels/{_b64(SUBMODEL_ID)}/submodel-elements", _Handler.requests)
+
+    def test_serialization_asks_for_json(self):
+        result, mat = self.run_suite(
+            "AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
+            filter="GenerateSerializationByIds",
+            aas_id=AAS_ID,
+            submodel_id=SUBMODEL_ID,
+        )
+        result.dump()
+        self.assertIn("GET /serialization", _Handler.requests)
+        self.assertNotIn("Cannot decode as JSON", json.dumps(result.to_dict()))
+
+    def test_additional_headers_are_sent(self):
+        client = http.HttpClient(self.host, additional_headers={"X-Test-Header": "42"})
+        self.run_suite("DiscoveryServiceSpecification/SSP-002", filter="GetSelfDescription", client=client)
+        self.assertTrue(_Handler.headers_seen)
+        self.assertTrue(all(h.get("X-Test-Header") == "42" for h in _Handler.headers_seen))

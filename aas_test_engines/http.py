@@ -70,6 +70,6 @@ class HttpClient:
             url=host + url,
             method=request.method,
             data=body,
-            headers=request.headers,
+            headers={**self.additional_headers, **request.headers},
             verify=self.verify,
         )

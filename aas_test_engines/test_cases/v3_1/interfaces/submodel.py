@@ -484,9 +484,13 @@ class GetAllSubmodelElementsTestSuiteBase(ApiTestSuite):
     ]
 
     def setup(self):
-        result = get_all_submodel_elements(self.client)
+        # V3.1 fork: take the paths from GetSubmodel instead of GetAllSubmodelElements,
+        # so servers without the optional list operation can still be tested by path
+        submodel: Submodel = invoke_and_decode(self.client, Request("/"), r_submodel, {200})
         self.paths: Dict[str, List[str]] = defaultdict(list)
-        _collect_submodel_elements(result.result, self.paths, "")
+        _collect_submodel_elements(submodel.submodel_elements or [], self.paths, "")
+        if not self.paths:
+            abort(AasTestResult("Submodel has no submodel elements with idShort", ResultLevel.WARNING))
         self.valid_arguments["id_short_path"] = next(iter(self.paths.values()))[0]
 
 
