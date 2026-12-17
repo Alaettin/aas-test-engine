@@ -18,7 +18,7 @@ from .shared import (
     invoke,
     extract_json,
 )
-from aas_test_engines.test_cases.v3_0.model import (
+from aas_test_engines.test_cases.v3_1.model import (
     Submodel,
     SubmodelElement,
     ReferenceType,

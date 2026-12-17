@@ -1,3 +1,6 @@
 [submodule "test/fixtures/aas-core3.0-testgen"]
 	path = test/fixtures/aas-core3.0-testgen
 	url = https://github.com/aas-core-works/aas-core3.0-testgen.git
+[submodule "test/fixtures/aas-core-testdatagen"]
+	path = test/fixtures/aas-core-testdatagen
+	url = https://github.com/aas-core-works/aas-core-testdatagen.git

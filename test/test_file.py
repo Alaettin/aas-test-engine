@@ -10,6 +10,9 @@ from aas_test_engines.result import Level
 
 script_dir = os.path.dirname(os.path.realpath(__file__))
 
+# These tests use AAS 3.0 fixtures, see test/v3_1 for 3.1
+V = "3.0"
+
 
 def in_memory_zipfile(path: str):
     buffer = io.BytesIO()
@@ -25,16 +28,17 @@ def in_memory_zipfile(path: str):
 class CheckJsonTest(TestCase):
 
     def test_empty(self):
-        result = file.check_json_data({})
+        result = file.check_json_data(version=V, data={})
         self.assertTrue(result.ok())
 
     def test_no_json(self):
-        result = file.check_json_file(io.StringIO("no json"))
+        result = file.check_json_file(version=V, file=io.StringIO("no json"))
         self.assertFalse(result.ok())
 
     def test_id_short_path(self):
         result = file.check_json_data(
-            {
+            version=V,
+            data={
                 "submodels": [
                     {
                         "id": "https://example.com/some-submodel",
@@ -63,7 +67,7 @@ class CheckJsonTest(TestCase):
                         ],
                     }
                 ]
-            }
+            },
         )
         result.dump()
         self.assertFalse(result.ok())
@@ -82,7 +86,7 @@ class CheckXmlTest(TestCase):
             """<environment xmlns="https://admin-shell.io/aas/3/0">
             </environment>"""
         )
-        result = file.check_xml_data(data)
+        result = file.check_xml_data(version=V, data=data)
         self.assertTrue(result.ok())
 
     def test_invalid_namespace(self):
@@ -90,12 +94,12 @@ class CheckXmlTest(TestCase):
             """<environment xmlns="invalid">
             </environment>"""
         )
-        result = file.check_xml_data(data)
+        result = file.check_xml_data(version=V, data=data)
         self.assertFalse(result.ok())
         result.dump()
 
     def test_no_xml(self):
-        result = file.check_xml_file(io.StringIO("no xml"))
+        result = file.check_xml_file(version=V, file=io.StringIO("no xml"))
         self.assertFalse(result.ok())
 
     def test_namespaces(self):
@@ -113,7 +117,7 @@ class CheckXmlTest(TestCase):
                 </aas:assetAdministrationShells>
             </aas:environment>"""
         )
-        result = file.check_xml_data(data)
+        result = file.check_xml_data(version=V, data=data)
         result.dump()
         self.assertTrue(result.ok())
 
@@ -125,90 +129,90 @@ class CheckAasxTest(TestCase):
             os.path.join(script_dir, "fixtures/aasx/invalid/invalid_json/[Content_Types].xml"),
             "rb",
         ) as f:
-            result = file.check_aasx_file(f)
+            result = file.check_aasx_file(version=V, file=f)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_empty(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/empty"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_no_rels(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/no_rels"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_invalid_rels(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/invalid_rels"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_unknown_filetype(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/unknown_filetype"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.WARNING)
 
     def test_rel_target_not_exists(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/rel_target_not_exists"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
         self.assertTrue(any("Relationship has non-existing target aasx/aasx-origin" in i for i in result.to_lines()))
 
     def test_no_aas(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/no_aas1"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.WARNING)
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/no_aas2"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.WARNING)
 
     def test_valid_xml(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/xml"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.INFO)
 
     def test_valid_json(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/json"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.INFO)
 
     def test_invalid_xml(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/invalid_xml"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_invalid_json(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/invalid/invalid_json"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.ERROR)
 
     def test_relative_paths(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/relative_paths"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.INFO)
 
     def test_recursive(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/recursive"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertEqual(result.level, Level.WARNING)
 
     def test_deprecated_rel(self):
         z = in_memory_zipfile(os.path.join(script_dir, "fixtures/aasx/valid/deprecated_rel"))
-        result = file.check_aasx_data(z)
+        result = file.check_aasx_data(version=V, zipfile=z)
         result.dump()
         self.assertTrue(any("Deprecated type http://www.admin-shell.io/" in line for line in result.to_lines()))
         self.assertEqual(result.level, Level.WARNING)
@@ -228,18 +232,18 @@ class CheckSubmodelTemplate(TestCase):
     def test_contact_info(self):
         with open(os.path.join(script_dir, "fixtures", "submodel_templates", "contact_information.json")) as f:
             data = json.load(f)
-        result = file.check_json_data(data)
+        result = file.check_json_data(version=V, data=data)
         result.dump()
         self.assertTrue(result.ok())
         data["submodels"][0]["submodelElements"][0]["value"][0]["value"] = "invalid"
-        result = file.check_json_data(data)
+        result = file.check_json_data(version=V, data=data)
         result.dump()
         self.assertFalse(result.ok())
 
     def test_digital_nameplate(self):
         with open(os.path.join(script_dir, "fixtures", "submodel_templates", "digital_nameplate.json")) as f:
             data = json.load(f)
-        result = file.check_json_data(data)
+        result = file.check_json_data(version=V, data=data)
         result.dump()
         self.assertTrue(result.ok())
         # either family or type must be present
@@ -251,13 +255,13 @@ class CheckSubmodelTemplate(TestCase):
         ]
         for idx in indices:
             del elements[idx]["semanticId"]
-        result = file.check_json_data(data)
+        result = file.check_json_data(version=V, data=data)
         result.dump()
         self.assertFalse(result.ok())
 
     def test_no_submodels(self):
         data = {}
         # is compliant to meta-model...
-        result = file.check_json_data(data)
+        result = file.check_json_data(version=V, data=data)
         result.dump()
         self.assertTrue(result.ok())

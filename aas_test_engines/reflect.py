@@ -12,6 +12,7 @@ from typing import (
 from enum import Enum
 from dataclasses import is_dataclass, fields
 import re
+import sys
 import inspect
 from aas_test_engines.data_types import base64_urlsafe
 
@@ -40,6 +41,10 @@ def _unwrap_optional(cls) -> Tuple[bool, type]:
 
 def _unwrap_forward_ref(cls, globals, locals) -> Tuple[type]:
     if isinstance(cls, ForwardRef):
+        # typing caches e.g. Optional["Reference"] across modules, and a ForwardRef caches its evaluated value.
+        # With several meta-model versions loaded (v3_0, v3_1), the cached value may point to the class of another
+        # version. Hence, always evaluate a fresh ForwardRef in the given namespace.
+        cls = ForwardRef(cls.__forward_arg__)
         try:
             try:
                 return cls._evaluate(globals, locals, recursive_guard=frozenset())
@@ -264,10 +269,24 @@ def _reflect_list(item_cls, globals, locals, symbol_table: SymbolTable, allow_em
     return ListType(UnresolvedType(item_cls), allow_empty)
 
 
+def _class_namespace(cls, globals, locals) -> Dict[str, any]:
+    """
+    Forward references in the fields of a class refer to names of the module defining the class.
+    The module takes precedence over the namespace of the caller, which might belong to another module
+    (or even to another meta-model version).
+    """
+    namespace = {**(globals or {}), **(locals or {})}
+    module = sys.modules.get(cls.__module__)
+    if module is not None:
+        namespace.update(vars(module))
+    return namespace
+
+
 def _reflect_class(cls, globals, locals, symbol_table: SymbolTable) -> ClassType:
     assert is_dataclass(cls)
     attrs: List[ClassType.Attribute] = []
     static_attrs: Dict[str, any] = {}
+    namespace = _class_namespace(cls, globals, locals)
     for field in fields(cls):
         required, field_type = _unwrap_optional(field.type)
         try:
@@ -277,9 +296,9 @@ def _reflect_class(cls, globals, locals, symbol_table: SymbolTable) -> ClassType
         except KeyError:
             pass
         force_name = field.metadata.get("force_name", None)
-        field_type = _unwrap_forward_ref(field_type, globals, locals)
+        field_type = _unwrap_forward_ref(field_type, namespace, namespace)
         attrs.append(ClassType.Attribute(field.name, UnresolvedType(field_type), required, force_name))
-        _reflect(field_type, globals, locals, symbol_table)
+        _reflect(field_type, namespace, namespace, symbol_table)
 
     subclasses: List[TypeBase] = []
     for subclass in _collect_subclasses(cls):

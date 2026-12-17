@@ -9,7 +9,7 @@ from .shared import (
 from aas_test_engines.http import Request
 from aas_test_engines.result import Level
 from .aas_repo import get_all_shells, Base64String
-from aas_test_engines.test_cases.v3_0.model import r_environment, Environment
+from aas_test_engines.test_cases.v3_1.model import r_environment, Environment
 
 
 class GenerateSerializationSuite(ApiTestSuite):

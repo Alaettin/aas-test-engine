@@ -79,7 +79,7 @@ class JsonAdapter(Adapter):
         return str(self.value)
 
 
-_expected_namespace = "{https://admin-shell.io/aas/3/0}"
+_expected_namespace = "{https://admin-shell.io/aas/3/1}"
 
 
 def _get_single_child(el: Element) -> Element:
@@ -89,7 +89,7 @@ def _get_single_child(el: Element) -> Element:
 
 
 def _assert_no_children(el: Element):
-    if next(iter(el), None):
+    if len(el) > 0:
         raise AdapterException("No child elements allowed")
 
 

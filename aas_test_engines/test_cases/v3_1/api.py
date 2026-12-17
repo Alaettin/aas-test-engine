@@ -19,7 +19,7 @@ from .interfaces.shared import ApiTestSuite, Base64String
 from .generate import generate_calls
 
 
-SSP_PREFIX = "https://admin-shell.io/aas/API/3/0/"
+SSP_PREFIX = "https://admin-shell.io/aas/API/3/1/"
 
 
 def no_prefix(client: HttpClient):

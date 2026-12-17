@@ -223,5 +223,37 @@ def parse_and_check_json(t: TypeBase, value: any) -> Tuple[AasTestResult, object
     return _parse_and_check(t, JsonAdapter(value, AdapterPath()))
 
 
+# Classes whose XML element name differs from their class name in the Test Engines
+_XML_ELEMENT_NAMES = {
+    "MultiLanguageNameType": "langStringNameType",
+    "MultiLanguageTextType": "langStringTextType",
+    "DefinitionTypeIec61360": "langStringDefinitionTypeIec61360",
+    "PreferredNameTypeIec61360": "langStringPreferredNameTypeIec61360",
+    "ShortNameTypeIec61360": "langStringShortNameTypeIec61360",
+}
+
+
+def _check_xml_root_element(t: TypeBase, value: any) -> Optional[AasTestResult]:
+    """
+    The root element of an XML document must be named after the class it represents.
+    Abstract classes are resolved via their model type later on.
+    """
+    if not isinstance(t, ClassType) or t.is_abstract():
+        return None
+    class_name = t.cls.__name__
+    expected = _XML_ELEMENT_NAMES.get(class_name, class_name[0].lower() + class_name[1:])
+    actual = value.tag.split("}")[-1]
+    if actual == expected:
+        return None
+    result_root = AasTestResult("Check")
+    result_meta_model = AasTestResult("Check meta model")
+    result_meta_model.append(AasTestResult(f"Invalid root element '{actual}', expected '{expected}'", Level.ERROR))
+    result_root.append(result_meta_model)
+    return result_root
+
+
 def parse_and_check_xml(t: TypeBase, value: any) -> Tuple[AasTestResult, object]:
+    error = _check_xml_root_element(t, value)
+    if error:
+        return error, None
     return _parse_and_check(t, XmlAdapter(value, AdapterPath()))

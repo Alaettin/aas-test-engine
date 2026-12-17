@@ -7,7 +7,7 @@ from aas_test_engines.reflect import (
     reflect_function,
     StringFormattedValue,
 )
-from aas_test_engines.test_cases.v3_0.parse import parse_and_check_json
+from aas_test_engines.test_cases.v3_1.parse import parse_and_check_json
 from dataclasses import dataclass, field
 from aas_test_engines.result import (
     write,

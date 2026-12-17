@@ -37,7 +37,7 @@ aas_test_engines check_file test.json --format json
 aas_test_engines check_file submodel.aasx --model_type Submodel
 
 # Check server
-aas_test_engines check_server https://localhost https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002
+aas_test_engines check_server https://localhost https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002
 
 # Generate test data
 aas_test_engines generate_files output_dir
@@ -54,7 +54,8 @@ If you want to include the Test Engines into your software, see [Python Module I
 
 ## Supported Versions, Suites and Templates
 
-By default, the Test Engines test against the latest version 3.0, precisely: metamodel => 3.0.1 and API => 3.0.3.
+By default, the Test Engines test against the latest version 3.1, precisely: metamodel => 3.1.2 and API => 3.1.2.
+Version 3.0 (metamodel => 3.0.1, API => 3.0.3) is still available via `--version 3.0`.
 In case of Files, the IDTA specifies submodel templates.
 For a full list, please visit [AAS Submodel Templates](https://industrialdigitaltwin.org/content-hub/teilmodelle).
 The following templates are supported:
@@ -116,8 +117,8 @@ Then you start the testing by running passing the url of your server and a profi
 <!-- no-check -->
 ```sh
 aas_test_engines check_server \
-    http://my-server.com/api/v3.0 \
-    https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002
+    http://my-server.com/api/v3.1 \
+    https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002
 ```
 
 This starts the testing procedure which may take some seconds.
@@ -126,8 +127,8 @@ You may prefer the HTML output for better readability by running:
 <!-- no-check -->
 ```sh
 aas_test_engines check_server \
-    http://my-server.com/api/v3.0 \
-    https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002 \
+    http://my-server.com/api/v3.1 \
+    https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002 \
     --output html > result.html
 ```
 
@@ -214,7 +215,7 @@ with open('aas.xml') as f:
 
 # Or check data directly
 data = ElementTree.fromstring(
-    '<environment xmlns="https://admin-shell.io/aas/3/0" />')
+    '<environment xmlns="https://admin-shell.io/aas/3/1" />')
 result = file.check_xml_data(data)
 # result.ok() == True
 
@@ -246,7 +247,7 @@ client = http.HttpClient(
     host="http://localhost",
 )
 conf = config.CheckApiConfig(
-    suite="https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
+    suite="https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
 )
 
 result, mat = api.execute_tests(client, conf)

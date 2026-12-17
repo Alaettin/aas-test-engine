@@ -46,6 +46,13 @@ def run_file_test(argv):
         choices=list(InputFormats),
     )
     parser.add_argument(
+        "--version",
+        type=str,
+        default=file.latest_version(),
+        choices=list(file.supported_versions()),
+        help="version of the meta-model",
+    )
+    parser.add_argument(
         "--output",
         type=OutputFormats,
         default=OutputFormats.TEXT,
@@ -56,11 +63,11 @@ def run_file_test(argv):
     if args.format == InputFormats.aasx:
         if args.model_type != "Environment":
             raise Exception("Cannot set --model_type for --format aasx")
-        result = file.check_aasx_file(args.file)
+        result = file.check_aasx_file(args.file, version=args.version)
     elif args.format == InputFormats.json:
-        result = file.check_json_file(args.file, model_type=args.model_type)
+        result = file.check_json_file(args.file, version=args.version, model_type=args.model_type)
     elif args.format == InputFormats.xml:
-        result = file.check_xml_file(args.file, model_type=args.model_type)
+        result = file.check_xml_file(args.file, version=args.version, model_type=args.model_type)
     else:
         raise Exception(f"Invalid format {args.format}")
     if args.output == OutputFormats.TEXT:
@@ -105,7 +112,8 @@ def run_api_test(argv):
     try:
         available_suites = api.supported_versions()[args.version]
     except KeyError:
-        sys.stderr.write(f"Unknown version, must be one of {api.supported_versions().keys()}\n")
+        sys.stderr.write(f"Unknown version, must be one of {list(api.supported_versions())}\n")
+        sys.exit(1)
     suites = [i for i in available_suites if args.suite in i]
     if len(suites) == 0:
         sys.stderr.write(f"Unknown suite '{args.suite}', must be one of:\n")

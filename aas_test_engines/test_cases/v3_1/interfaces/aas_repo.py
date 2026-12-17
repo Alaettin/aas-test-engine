@@ -2,7 +2,7 @@ from typing import List, Optional
 from dataclasses import dataclass, field
 from aas_test_engines.reflect import reflect
 from aas_test_engines.http import HttpClient, Request
-from aas_test_engines.test_cases.v3_0.model import AssetAdministrationShell, Reference
+from aas_test_engines.test_cases.v3_1.model import AssetAdministrationShell, Reference
 from .shared import (
     PagedResult,
     invoke_and_decode,

@@ -409,5 +409,85 @@ validators = {
 }
 
 
+# V3.1 distinguishes two URI notions, following the patterns of aas-core-meta V3.1:
+# - PathType: URI as per RFC 2396
+# - xs:anyURI: URI as per RFC 2396, amended by RFC 2732 (IPv6 references), as defined by XSD 1.0
+
+
+def _construct_matches_rfc_2396(with_rfc_2732: bool) -> Pattern[str]:
+    alphanum = "[a-zA-Z0-9]"
+    mark = "[\\-_.!~*'()]"
+    unreserved = f"({alphanum}|{mark})"
+    hex = "([0-9]|[aA]|[bB]|[cC]|[dD]|[eE]|[fF])"
+    escaped = f"%{hex}{hex}"
+    pchar = f"({unreserved}|{escaped}|[:@&=+$,])"
+    param = f"({pchar})*"
+    segment = f"({pchar})*(;{param})*"
+    path_segments = f"{segment}(/{segment})*"
+    abs_path = f"/{path_segments}"
+    scheme = "[a-zA-Z][a-zA-Z0-9+\\-.]*"
+    userinfo = f"({unreserved}|{escaped}|[;:&=+$,])*"
+    domainlabel = f"({alphanum}|{alphanum}({alphanum}|-)*{alphanum})"
+    toplabel = f"([a-zA-Z]|[a-zA-Z]({alphanum}|-)*{alphanum})"
+    hostname = f"({domainlabel}\\.)*{toplabel}(\\.)?"
+    if with_rfc_2732:
+        ipv4address = "[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}"
+        hex4 = "[0-9A-Fa-f]{1,4}"
+        hexseq = f"{hex4}(:{hex4})*"
+        hexpart = f"({hexseq}|{hexseq}::({hexseq})?|::({hexseq})?)"
+        ipv6address = f"{hexpart}(:{ipv4address})?"
+        ipv6reference = f"\\[{ipv6address}\\]"
+        host = f"({hostname}|{ipv4address}|{ipv6reference})"
+        reserved = "[;/?:@&=+$,\\[\\]]"
+    else:
+        ipv4address = "[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+"
+        host = f"({hostname}|{ipv4address})"
+        reserved = "[;/?:@&=+$,]"
+    port = "[0-9]*"
+    hostport = f"{host}(:{port})?"
+    server = f"(({userinfo}@)?{hostport})?"
+    reg_name = f"({unreserved}|{escaped}|[$,;:@&=+])+"
+    authority = f"({server}|{reg_name})"
+    net_path = f"//{authority}({abs_path})?"
+    uric = f"({reserved}|{unreserved}|{escaped})"
+    query = f"({uric})*"
+    hier_part = f"({net_path}|{abs_path})(\\?{query})?"
+    uric_no_slash = f"({unreserved}|{escaped}|[;?:@&=+$,])"
+    opaque_part = f"{uric_no_slash}({uric})*"
+    absoluteuri = f"{scheme}:({hier_part}|{opaque_part})"
+    fragment = f"({uric})*"
+    rel_segment = f"({unreserved}|{escaped}|[;@&=+$,])+"
+    rel_path = f"{rel_segment}({abs_path})?"
+    relativeuri = f"({net_path}|{abs_path}|{rel_path})(\\?{query})?"
+    uri_reference = f"^({absoluteuri}|{relativeuri})?(\\#{fragment})?$"
+    return re.compile(uri_reference)
+
+
+_REGEX_MATCHES_RFC_2396 = _construct_matches_rfc_2396(with_rfc_2732=False)
+_REGEX_MATCHES_XS_ANY_URI_V3_1 = _construct_matches_rfc_2396(with_rfc_2732=True)
+
+
+def is_rfc_2396(s: str) -> bool:
+    return _REGEX_MATCHES_RFC_2396.match(s) is not None
+
+
+def is_any_uri_v3_1(s: str) -> bool:
+    return _REGEX_MATCHES_XS_ANY_URI_V3_1.match(s) is not None
+
+
+def is_xml_serializable(s: str) -> bool:
+    """
+    Constraint AASd-130: An attribute with data type "string" shall be restricted to the characters as defined in
+    XML Schema 1.0.
+    """
+    return re.fullmatch(r"[\x09\x0a\x0d\x20-퟿-�\U00010000-\U0010ffff]*", s) is not None
+
+
+validators_v3_1 = {
+    **validators,
+    DataTypeDefXsd.anyURI: is_any_uri_v3_1,
+}
+
+
 def base64_urlsafe(s: str) -> str:
     return base64.urlsafe_b64encode(s.encode()).decode().strip("=")

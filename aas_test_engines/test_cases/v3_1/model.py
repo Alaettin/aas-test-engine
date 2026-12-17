@@ -11,10 +11,11 @@ from aas_test_engines.data_types import (
     _is_bounded_integer,
     is_bcp_lang_string,
     DataTypeDefXsd,
-    validators,
+    validators_v3_1 as validators,
     is_xs_date_time_utc,
     is_bcp_47_for_english,
-    is_any_uri,
+    is_rfc_2396,
+    is_xml_serializable,
     is_xs_date_time,
 )
 from aas_test_engines.result import Level
@@ -82,6 +83,8 @@ class LangStringSet:
     def check_text(self):
         if len(self.text) < 1:
             raise CheckConstraintException("Constraint violated: Property 'text' must not be empty")
+        if not is_xml_serializable(self.text):
+            raise CheckConstraintException("Constraint AASd-130 violated: Property 'text' is not XML serializable")
         if len(self.text) > self._max_len_text:
             raise CheckConstraintException(
                 f"Constraint violated: Property 'text' is too long ({len(self.text)} > {self._max_len_text}"
@@ -102,13 +105,15 @@ class BlobString(StringFormattedValue):
 
 class ContentType(StringFormattedValue):
     min_length = 1
-    max_length = 100
+    # V3.1: length changed from 100 to 128
+    max_length = 128
     pattern = r"^([!#$%&'*+\-.^_`|~0-9a-zA-Z])+/([!#$%&'*+\-.^_`|~0-9a-zA-Z])+([        \t]*;[ \t]*([!#$%&'*+\-.^_`|~0-9a-zA-Z])+=(([!#$%&'*+\-.^_`|~0-9a-zA-Z])+|\"(([\t        !#-\[\]-~]|[\x80-ÿ])|\\([\t !-~]|[\x80-ÿ]))*\"))*$"
 
 
 class IdentifierString(StringFormattedValue):
     min_length = 1
-    max_length = 2000
+    # V3.1: length changed from 2000 to 2048
+    max_length = 2048
 
 
 class LabelString(StringFormattedValue):
@@ -128,12 +133,14 @@ class NameTypeString(StringFormattedValue):
 
 class PathString(StringFormattedValue):
     min_length = 1
-    max_length = 2000
+    # V3.1: PathType is based on Identifier, length changed from 2000 to 2048
+    max_length = 2048
 
     def __init__(self, raw_value):
         super().__init__(raw_value)
-        if not is_any_uri(raw_value):
-            raise ValueError("Not a valid path")
+        # V3.1: PathType shall be a URI as per RFC 2396
+        if not is_rfc_2396(raw_value):
+            raise ValueError("Not a valid path (URI as per RFC 2396)")
 
 
 class RevisionString(StringFormattedValue):
@@ -426,6 +433,7 @@ class Reference:
 
 @dataclass
 @abstract
+@requires_model_type  # JSON schema: modelType is required for DataSpecificationContent
 class DataSpecificationContent:
     pass
 
@@ -464,7 +472,8 @@ class HasDataSpecification:
 @dataclass
 class ValueReferencePair:
     value: IdentifierString
-    value_id: Reference
+    # V3.1: valueId is optional
+    value_id: Optional[Reference]
 
 
 @dataclass
@@ -516,7 +525,8 @@ class ShortNameTypeIec61360(LangStringSet, max_len_text=18):
 
 class ValueTypeIec61360(StringFormattedValue):
     min_length = 1
-    max_length = 2000
+    # V3.1: length changed from 2000 to 2048
+    max_length = 2048
 
 
 class NonEmptyString(StringFormattedValue):
@@ -622,6 +632,7 @@ class HasExtensions:
 
 
 @dataclass
+@requires_model_type  # JSON schema: modelType is required for every Referable
 class Referable(HasExtensions):
     # TODO: category is deprecated
     category: Optional[NameTypeString]
@@ -631,11 +642,13 @@ class Referable(HasExtensions):
 
     def check_constraint_aasd_002(self):
         """
-        Constraint AASd-002: idShort of Referables shall only feature letters, digits, underscore ("_");
-        starting mandatory with a letter, i.e. [a-zA-Z][a-zA-Z0-9_]*.
+        Constraint AASd-002: idShort of Referables shall only feature letters, digits, hyphen ("-") and
+        underscore ("_"); starting mandatory with a letter, and not ending with a hyphen,
+        i.e. ^[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]+$.
         """
-        if self.id_short and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", self.id_short.raw_value) is None:
-            raise CheckConstraintException("Constraint AASd-002 violated: idShort shall match [a-zA-Z][a-zA-Z0-9_]*")
+        pattern = r"[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]+"
+        if self.id_short and re.fullmatch(pattern, self.id_short.raw_value) is None:
+            raise CheckConstraintException(f"Constraint AASd-002 violated: idShort shall match {pattern}")
 
 
 # 5.3.2.5 Has Kind
@@ -753,6 +766,8 @@ class Resource:
 class AssetKind(Enum):
     INSTANCE = "Instance"
     NOT_APPLICABLE = "NotApplicable"
+    # V3.1: new value
+    ROLE = "Role"
     TYPE = "Type"
 
 
@@ -777,7 +792,7 @@ class AssetInformation:
     def check_aasd_116(self):
         """
         Constraint AASd-116: : "globalAssetId" (case-insensitive) is a reserved key for SpecificAssetId/name with the
-        semantics as defined in https://admin-shell.io/aas/3/0/AssetInformation/globalAssetId.
+        semantics as defined in https://admin-shell.io/aas/3/1/AssetInformation/globalAssetId.
         """
         if self.specific_asset_ids is None:
             return
@@ -834,17 +849,8 @@ class SubmodelElement(Referable, HasSemantics, Qualifiable, HasDataSpecification
 @dataclass
 @abstract
 class DataElement(SubmodelElement):
-
-    def check_aasd_090(self):
-        """
-        Constraint AASd-090: for data elements, category (inherited by Referable) shall be one of
-        the following values: CONSTANT, PARAMETER or VARIABLE. Default: VARIABLE
-        """
-        allowed_values = ["CONSTANT", "PARAMETER", "VARIABLE"]
-        if self.category is not None and self.category.raw_value not in allowed_values:
-            raise CheckConstraintException(
-                f"Constraint AASd-090 violated: category {self.category.raw_value} is not one of {allowed_values} @ {self.id_short_path}"
-            )
+    # V3.1: Constraint AASd-090 (allowed values for category) was removed
+    pass
 
 
 # 5.3.7.15 Relationship Element
@@ -852,8 +858,9 @@ class DataElement(SubmodelElement):
 
 @dataclass
 class RelationshipElement(SubmodelElement):
-    first: Reference
-    second: Reference
+    # V3.1: first and second are optional
+    first: Optional[Reference]
+    second: Optional[Reference]
 
 
 # 5.3.7.2 Annotated Relationship Element
@@ -895,7 +902,8 @@ class BasicEventElement(EventElement):
     state: StateOfEvent
     message_topic: Optional[MessageTopicString]
     message_broker: Optional[Reference]
-    last_update: Optional[DateTime]
+    # V3.1: data type changed from dateTime to DateTimeUtc
+    last_update: Optional[DateTimeUtc]
     min_interval: Optional[Duration]
     max_interval: Optional[Duration]
 
@@ -918,7 +926,8 @@ class BasicEventElement(EventElement):
 @dataclass
 class Blob(DataElement):
     value: Optional[BlobString]
-    content_type: ContentType
+    # V3.1: contentType is optional
+    content_type: Optional[ContentType]
 
 
 # 5.3.7.5 Capability
@@ -940,24 +949,21 @@ class EntityType(Enum):
 @dataclass
 class Entity(SubmodelElement):
     statements: Optional[NonEmptyList[SubmodelElement]]
-    entity_type: EntityType
+    # V3.1: entityType is optional
+    entity_type: Optional[EntityType]
     global_asset_id: Optional[IdentifierString]
     specific_asset_ids: Optional[NonEmptyList[SpecificAssetId]]
 
     def check_aasd_014(self):
         """
         Constraint AASd-014: Either the attribute globalAssetId or specificAssetId of an Entity must
-        be set if Entity/entityType is set to "SelfManagedEntity". Otherwise, they do not exist.
+        be set if Entity/entityType is set to "SelfManagedEntity".
+        (V3.1: the former "Otherwise, they do not exist" no longer applies.)
         """
         if self.entity_type == EntityType.SelfManagedEntity:
             if self.global_asset_id is None and self.specific_asset_ids is None:
                 raise CheckConstraintException(
                     f"Constraint AASd-014 violated: entity is self-manged but neither globalAssetId nor specificAssetId are set @ {self.id_short_path}"
-                )
-        else:
-            if self.global_asset_id or self.specific_asset_ids:
-                raise CheckConstraintException(
-                    f"Constraint AASd-014 violated: entity is co-manged but either globalAssetId or specificAssetId are set @ {self.id_short_path}"
                 )
 
     def check_aad_117(self):
@@ -970,7 +976,8 @@ class Entity(SubmodelElement):
 @dataclass
 class File(DataElement):
     value: Optional[PathString]
-    content_type: ContentType
+    # V3.1: contentType is optional
+    content_type: Optional[ContentType]
 
 
 # 5.3.7.10 Multi Language Property
@@ -1223,18 +1230,7 @@ class SubmodelElementList(SubmodelElement):
                         f"Constraint AASd-109 violated: value type of element {idx} does not match valueTypeListElement @ {self.id_short_path}"
                     )
 
-    def check_aasd_120(self):
-        """
-        Constraint AASd-120: idShort of submodel elements being a direct child of a SubmodelElementList shall not
-        be specified.
-        """
-        if not self.value:
-            return
-        for idx, el in enumerate(self.value):
-            if el.id_short is not None:
-                raise CheckConstraintException(
-                    f"Constraint AASd-120 violated: element {idx} must not have an idShort @ {self.id_short_path}"
-                )
+    # V3.1: Constraint AASd-120 (no idShort for direct children of a SubmodelElementList) was removed
 
 
 # 5.3.3 Asset Administration Shell

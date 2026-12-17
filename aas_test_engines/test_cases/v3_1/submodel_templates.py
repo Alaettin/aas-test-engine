@@ -1,10 +1,10 @@
-from typing import Optional, Tuple, Dict, List
+from typing import Optional, Tuple, Dict, List, Union, Any
 from dataclasses import dataclass, field
 from aas_test_engines.result import AasTestResult, Level
 from enum import Enum
 import datetime
 
-from .model import Environment
+from .model import Environment, Submodel
 from .parse_submodel import parse_submodel, LangString
 from .parse import check_constraints, CheckConstraintException
 from .adapter import AdapterPath
@@ -330,8 +330,15 @@ class DigitalNameplate:
             raise CheckConstraintException("Either ManufacturerProductFamily or ManufacturerProductType is required")
 
 
-def parse_submodel_templates(root_result: AasTestResult, env: Environment):
-    for submodel in env.submodels or []:
+def parse_submodel_templates(root_result: AasTestResult, obj: Union[Environment, Submodel, Any]):
+    if isinstance(obj, Environment):
+        submodels = obj.submodels or []
+    elif isinstance(obj, Submodel):
+        submodels = [obj]
+    else:
+        # other model types (e.g. a single SubmodelElement) contain no submodels
+        submodels = []
+    for submodel in submodels:
         if not submodel.semantic_id or not submodel.semantic_id.keys:
             continue
         sid = submodel.semantic_id.keys[0].value.raw_value

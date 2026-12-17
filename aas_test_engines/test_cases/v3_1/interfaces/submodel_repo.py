@@ -17,7 +17,7 @@ from .shared import (
     Extent,
     unpack_enum,
 )
-from aas_test_engines.test_cases.v3_0.model import Submodel, Reference
+from aas_test_engines.test_cases.v3_1.model import Submodel, Reference
 from .aas import get_all_submodel_references
 
 

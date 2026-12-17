@@ -11,7 +11,8 @@ class CheckFileCli(TestCase):
     xml_file = os.path.join(script_dir, "fixtures", "aasx", "valid", "xml", "aasx", "the_aas.xml")
 
     def invoke(self, args: list):
-        result = subprocess.check_output(["python", "-m", "aas_test_engines", "check_file"] + args)
+        # the fixtures are AAS 3.0 files
+        result = subprocess.check_output(["python", "-m", "aas_test_engines", "check_file", "--version", "3.0"] + args)
         return result.decode()
 
     def test_no_arguments(self):
@@ -58,6 +59,21 @@ class CheckServerCli(TestCase):
             [
                 "https://localhost:5000",
                 "https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
+                "--version",
+                "3.0",
                 "--dry",
             ]
         )
+
+    def test_dry_v3_1(self):
+        self.invoke(
+            [
+                "https://localhost:5000",
+                "https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
+                "--dry",
+            ]
+        )
+
+    def test_unknown_version(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.invoke(["https://localhost:5000", "SSP-002", "--version", "9.9", "--dry"])

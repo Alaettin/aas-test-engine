@@ -7,16 +7,30 @@ from .opc import Relationship, read_opc
 from xml.etree import ElementTree
 import zipfile
 
-from aas_test_engines.test_cases.v3_0 import json_to_obj, xml_to_obj
-from aas_test_engines.test_cases.v3_0.submodel_templates import supported_templates
+from aas_test_engines.test_cases import v3_0, v3_1
+from aas_test_engines.test_cases.v3_0 import submodel_templates as v3_0_templates
+from aas_test_engines.test_cases.v3_1 import submodel_templates as v3_1_templates
+from aas_test_engines.exception import AasTestToolsException
 
 JSON = Union[str, int, float, bool, None, Dict[str, Any], List[Any]]
 
-_DEFAULT_VERSION = "3.0"
+_DEFAULT_VERSION = "3.1"
+
+_versions = {
+    "3.0": (v3_0, v3_0_templates),
+    "3.1": (v3_1, v3_1_templates),
+}
+
+
+def _module(version: str):
+    try:
+        return _versions[version][0]
+    except KeyError:
+        raise AasTestToolsException(f"Unknown version {version}, must be one of {list(_versions)}")
 
 
 def supported_versions() -> Dict[str, List[str]]:
-    return {"3.0": supported_templates()}
+    return {version: templates.supported_templates() for version, (_, templates) in _versions.items()}
 
 
 def latest_version():
@@ -24,7 +38,7 @@ def latest_version():
 
 
 def check_json_data(data: any, version: str = _DEFAULT_VERSION, model_type: str = "Environment") -> AasTestResult:
-    result, obj = json_to_obj(data, model_type)
+    result, obj = _module(version).json_to_obj(data, model_type)
     return result
 
 
@@ -39,7 +53,7 @@ def check_json_file(file: TextIO, version: str = _DEFAULT_VERSION, model_type: s
 def check_xml_data(
     data: ElementTree, version: str = _DEFAULT_VERSION, model_type: str = "Environment"
 ) -> AasTestResult:
-    result, obj = xml_to_obj(data, model_type)
+    result, obj = _module(version).xml_to_obj(data, model_type)
     return result
 
 
@@ -48,7 +62,7 @@ def check_xml_file(file: TextIO, version: str = _DEFAULT_VERSION, model_type: st
         data = ElementTree.fromstring(file.read())
     except ElementTree.ParseError as e:
         return AasTestResult(f"Invalid xml: {e}", Level.ERROR)
-    return check_xml_data(data, version)
+    return check_xml_data(data, version, model_type)
 
 
 TYPE_AASX_ORIGIN = "http://admin-shell.io/aasx/relationships/aasx-origin"
