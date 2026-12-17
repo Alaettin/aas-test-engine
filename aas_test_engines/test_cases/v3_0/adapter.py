@@ -89,7 +89,7 @@ def _get_single_child(el: Element) -> Element:
 
 
 def _assert_no_children(el: Element):
-    if next(iter(el), None):
+    if len(el) > 0:
         raise AdapterException("No child elements allowed")
 
 

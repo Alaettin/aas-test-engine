@@ -109,8 +109,8 @@ class TestSubmodelElement(TestCase):
         submodel.update_id_shorts()
         paths = [str(i.id_short_path) for i in submodel.elements()]
         self.assertEqual(len(paths), 5)
-        self.assertEqual(paths[0], "ID:SML")
-        self.assertEqual(paths[1], "ID:SML.0")
-        self.assertEqual(paths[2], "ID:SML.1")
-        self.assertEqual(paths[3], "ID:SML.1.Range")
-        self.assertEqual(paths[4], "ID:Property")
+        self.assertEqual(paths[0], "SML in Submodel [ID]")
+        self.assertEqual(paths[1], "SML.0 in Submodel [ID]")
+        self.assertEqual(paths[2], "SML.1 in Submodel [ID]")
+        self.assertEqual(paths[3], "SML.1.Range in Submodel [ID]")
+        self.assertEqual(paths[4], "Property in Submodel [ID]")
