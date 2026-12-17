@@ -1,0 +1,120 @@
+# Azure DevOps step template: checks a running AAS server with the AAS Test Engine.
+#
+# Each profile is checked once. The result is stored as JSON and HTML and published as
+# a pipeline artifact (default "aas-test-engine"). With gate: false (default) a failing profile
+# marks the step "succeeded with issues" instead of failing the pipeline.
+#
+# Usage, see ci/azure-pipelines/README.md:
+#
+#   steps:
+#   - template: ci/azure-pipelines/aas-test-engine.yml@aasTestEngine
+#     parameters:
+#       baseUrl: $(AAS_BASE_URL)
+#       aasId: $(AAS_ID)
+#       submodelId: $(SUBMODEL_ID)
+#       assetId: $(ASSET_ID)
+
+parameters:
+  # Base URL of the server under test, e.g. https://aas.example.com
+  - name: baseUrl
+    type: string
+  # Profiles (suites) to check, a unique part of the profile identifier is enough
+  - name: profiles
+    type: object
+    default:
+      - AssetAdministrationShellRepositoryServiceSpecification/SSP-002
+      - SubmodelRepositoryServiceSpecification/SSP-002
+      - DiscoveryServiceSpecification/SSP-002
+  # Start IDs: test with these instead of looking them up via GET /shells and GET /submodels
+  - name: aasId
+    type: string
+    default: ""
+  - name: submodelId
+    type: string
+    default: ""
+  # globalAssetId of the AAS, needed by the discovery profile
+  - name: assetId
+    type: string
+    default: ""
+  # AAS API version to check against
+  - name: apiVersion
+    type: string
+    default: "3.1"
+  # Git ref (tag) of the engine to install
+  - name: engineRef
+    type: string
+    default: v1.1.0
+  - name: engineRepository
+    type: string
+    default: https://github.com/Alaettin/aas-test-engine
+  # Further arguments for check_server, e.g. --filter 'GetAll*' or --header 'Authorization: Bearer ...'
+  - name: extraArgs
+    type: string
+    default: ""
+  # false: report only, true: a failing profile fails the pipeline
+  - name: gate
+    type: boolean
+    default: false
+  - name: pythonVersion
+    type: string
+    default: "3.11"
+  # Name of the published artifact, change it when the template is used twice in one job
+  - name: artifactName
+    type: string
+    default: aas-test-engine
+
+steps:
+  - task: UsePythonVersion@0
+    displayName: AAS Test Engine, Python ${{ parameters.pythonVersion }}
+    inputs:
+      versionSpec: ${{ parameters.pythonVersion }}
+
+  - bash: python -m pip install --disable-pip-version-check "git+${ENGINE_REPOSITORY}@${ENGINE_REF}"
+    displayName: AAS Test Engine, install ${{ parameters.engineRef }}
+    env:
+      ENGINE_REPOSITORY: ${{ parameters.engineRepository }}
+      ENGINE_REF: ${{ parameters.engineRef }}
+
+  - ${{ each profile in parameters.profiles }}:
+      - bash: |
+          set -u
+          out="$(Build.ArtifactStagingDirectory)/${{ parameters.artifactName }}"
+          mkdir -p "$out"
+          name="$(printf '%s' "$PROFILE" | tr -c 'A-Za-z0-9._-' '_')"
+          args=(--version "$API_VERSION" --output json)
+          [ -n "$AAS_ID" ] && args+=(--aas-id "$AAS_ID")
+          [ -n "$SUBMODEL_ID" ] && args+=(--submodel-id "$SUBMODEL_ID")
+          [ -n "$ASSET_ID" ] && args+=(--asset-id "$ASSET_ID")
+          # extraArgs is split like a command line on purpose
+          eval "extra=($EXTRA_ARGS)"
+          status=0
+          aas_test_engines check_server "$BASE_URL" "$PROFILE" "${args[@]}" "${extra[@]}" > "$out/$name.json" || status=$?
+          # Log the result and render the HTML report from the JSON, so the server is queried only once
+          python - "$out/$name.json" "$out/$name.html" <<'EOF' || echo "##vso[task.logissue type=warning]No report for $PROFILE"
+          import json, sys
+          from aas_test_engines.result import AasTestResult
+          with open(sys.argv[1]) as f:
+              result = AasTestResult.from_json(json.load(f))
+          with open(sys.argv[2], "w") as f:
+              f.write(result.to_html())
+          result.dump()
+          EOF
+          echo "Report: $name.html, exit code $status"
+          exit $status
+        displayName: AAS Test Engine, ${{ profile }}
+        continueOnError: ${{ not(parameters.gate) }}
+        env:
+          BASE_URL: ${{ parameters.baseUrl }}
+          PROFILE: ${{ profile }}
+          AAS_ID: ${{ parameters.aasId }}
+          SUBMODEL_ID: ${{ parameters.submodelId }}
+          ASSET_ID: ${{ parameters.assetId }}
+          API_VERSION: ${{ parameters.apiVersion }}
+          EXTRA_ARGS: ${{ parameters.extraArgs }}
+
+  - task: PublishPipelineArtifact@1
+    displayName: AAS Test Engine, publish reports
+    condition: always()
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/${{ parameters.artifactName }}
+      artifact: ${{ parameters.artifactName }}

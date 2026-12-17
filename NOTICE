@@ -1,0 +1,24 @@
+AAS Test Engine (AAS 3.1 fork)
+
+This product is a modified version of the AAS Test Engines by the
+Industrial Digital Twin Association (IDTA) and contributors,
+https://github.com/admin-shell-io/aas-test-engines, licensed under the
+Apache License, Version 2.0 (see LICENSE). It is not an official IDTA tool.
+
+Based on upstream version 1.0.3, commit 56facc4b0e833feb2f75473b5cef15c92ed0fb6e.
+
+Changes in this fork, starting December 2026:
+
+- aas_test_engines/test_cases/v3_1: new package for AAS metamodel 3.1.2 and
+  API 3.1.2, derived from test_cases/v3_0
+- Discovery Service read profile (SSP-002) for 3.1
+- Start IDs (aas_id, submodel_id, asset_id) for the 3.1 API suites
+- Version switch 3.0/3.1 for files and API, default 3.1, check_file --version
+- Fixes in shared and 3.0 code (XML element checks, submodel templates for
+  single classes, reflection of forward references across versions,
+  check_xml_file model_type, 3.0 model tests that were never run)
+- Test data for 3.1 from aas-core-works/aas-core-testdatagen
+- Azure DevOps step template in ci/azure-pipelines
+- README, NOTICE and package metadata
+
+The full history is available in the git log of this repository.

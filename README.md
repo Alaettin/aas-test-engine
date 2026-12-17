@@ -1,6 +1,15 @@
-# Test Engines for the Asset Administration Shell
+# Test Engines for the Asset Administration Shell (AAS 3.1 fork)
 
-[![Tests](https://github.com/admin-shell-io/aas-test-engines/actions/workflows/check.yml/badge.svg)](https://github.com/admin-shell-io/aas-test-engines/actions/workflows/check.yml)
+This is a fork of the [IDTA AAS Test Engines](https://github.com/admin-shell-io/aas-test-engines)
+(Apache-2.0), which support AAS 3.0 only. It is not an official IDTA tool. Additions:
+
+* **AAS 3.1**: metamodel 3.1.2 and API 3.1.2 (`--version 3.1`, the default); 3.0 stays available
+* **Start IDs**: `--aas-id`, `--submodel-id`, `--asset-id` test with known ids instead of
+  looking them up via `GET /shells` and `GET /submodels`, for servers without list endpoints
+* **Discovery**: a suite for `DiscoveryServiceSpecification/SSP-002`
+* **Azure DevOps**: a step template in [ci/azure-pipelines](ci/azure-pipelines/README.md)
+
+See [NOTICE](NOTICE) for the list of changes.
 
 The Asset Administration Shell (AAS) is a standard for Digital Twins.
 More information can be found [here](https://industrialdigitaltwin.org/content-hub/downloads).
@@ -9,21 +18,14 @@ The tools in this repository offer measures to validate compliance of AAS implem
 
 ## Installation
 
-You can install the AAS Test Engines via pip:
+Install a tagged version from git:
 
 <!-- no-check -->
 ```sh
-python -m pip install --upgrade aas_test_engines
+python -m pip install --upgrade git+https://github.com/Alaettin/aas-test-engine.git@v1.1.0
 ```
 
-If you want to try the latest development version, you might want to install from git directly:
-
-<!-- no-check -->
-```sh
-python -m pip install --upgrade pip install git+https://github.com/admin-shell-io/aas-test-engines.git
-```
-
-
+The Python module and the command are still called `aas_test_engines`, as upstream.
 
 ## Command Line Interface
 
@@ -66,20 +68,21 @@ The following templates are supported:
 
 For a detailed list of what is checked (and what is not), see [here](doc/file.md).
 
-In case of API, the IDTA specifications define service specifications and profiles. Below tables describes the supported API profiles by the current test-engine. For more information about these profiles, please visit [IDTA Specifications for API](https://industrialdigitaltwin.org/wp-content/uploads/2024/10/IDTA-01002-3-0-3_SpecificationAssetAdministrationShell_Part2_API.pdf).
+In case of API, the IDTA specifications define service specifications and profiles. Below tables describes the supported API profiles by the current test-engine. For more information about these profiles, please visit the [IDTA Specifications for API](https://industrialdigitaltwin.org/en/content-hub/aasspecifications).
 
 | Name | Profile Identifier | Description | Support in test-engine |
 | :--- | :---               | :---        | :---                   |
-| AAS Repository Read Profile | https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRepositoryServiceSpecification/SSP-002 | Only read operations for the AAS Repository Service | ✅ |
-| AAS Read Profile | https://admin-shell.io/aas/API/3/0/AssetAdministrationShellServiceSpecification/SSP-002 | Only read operations for the AAS Service | ✅ |
-| Submodel Repository Read Profile | https://admin-shell.io/aas/API/3/0/SubmodelRepositoryServiceSpecification/SSP-002 | Only read operations for the Submodel Repository Service | ✅ |
-| Submodel Read Profile | https://admin-shell.io/aas/API/3/0/SubmodelServiceSpecification/SSP-002 | Only read operations for the Submodel Repository Service | ✅ |
-| AAS Registry Read Profile | https://admin-shell.io/aas/API/3/0/AssetAdministrationShellRegistryServiceSpecification/SSP-002 | Only read operations for AAS Registry Service | ✅* |
-| Submodel Registry Read Profile | https://admin-shell.io/aas/API/3/0/SubmodelRegistryServiceSpecification/SSP-002 | Only read operations for Submodel Registry Service | ✅* |
-| Discovery Service Full Profile | https://admin-shell.io/aas/API/3/0/DiscoveryServiceSpecification/SSP-001 | All operations for Discovery Service | ✅* |
-| Concept Description Repository Profile | https://admin-shell.io/aas/API/3/0/ConceptDescriptionRepositoryServiceSpecification/SSP-001 | Only Read operations for the Concept Description Service | ✅* |
+| AAS Repository Read Profile | https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRepositoryServiceSpecification/SSP-002 | Only read operations for the AAS Repository Service | ✅ |
+| AAS Read Profile | https://admin-shell.io/aas/API/3/1/AssetAdministrationShellServiceSpecification/SSP-002 | Only read operations for the AAS Service | ✅ |
+| Submodel Repository Read Profile | https://admin-shell.io/aas/API/3/1/SubmodelRepositoryServiceSpecification/SSP-002 | Only read operations for the Submodel Repository Service | ✅ |
+| Submodel Read Profile | https://admin-shell.io/aas/API/3/1/SubmodelServiceSpecification/SSP-002 | Only read operations for the Submodel Repository Service | ✅ |
+| Discovery Service Read Profile | https://admin-shell.io/aas/API/3/1/DiscoveryServiceSpecification/SSP-002 | Only read operations for the Discovery Service | ✅ (this fork) |
+| AAS Registry Read Profile | https://admin-shell.io/aas/API/3/1/AssetAdministrationShellRegistryServiceSpecification/SSP-002 | Only read operations for AAS Registry Service | ❌ |
+| Submodel Registry Read Profile | https://admin-shell.io/aas/API/3/1/SubmodelRegistryServiceSpecification/SSP-002 | Only read operations for Submodel Registry Service | ❌ |
+| Concept Description Repository Profile | https://admin-shell.io/aas/API/3/1/ConceptDescriptionRepositoryServiceSpecification/SSP-002 | Only Read operations for the Concept Description Service | ❌ |
 
-*IDTA members only
+For version 3.0 the same profiles exist with `3/0` in the identifier, without the discovery profile.
+Upstream offers registry, discovery and concept description suites to IDTA members only; they are not part of this fork.
 
 For a detailed list of what is checked (and what is not), see [here](doc/api.md).
 
@@ -161,6 +164,29 @@ aas_test_engines check_server ... --header 'Authorization: Basic YWxhZGRpbjpvcGV
 ```
 
 If you need a more sophisticated authentication mechanism, you should use the Python module interface and provide your own `aas_test_engines.http.HttpClient` class.
+
+#### Testing with Known IDs (3.1 only)
+By default, the suites pick the AAS and submodel to test with from `GET /shells` and `GET /submodels`.
+If your server does not offer these lists or you want to test specific entities, pass their ids:
+
+<!-- no-check -->
+```sh
+aas_test_engines check_server https://my-server.com \
+    AssetAdministrationShellRepositoryServiceSpecification/SSP-002 \
+    --aas-id https://example.com/aas/1 \
+    --submodel-id https://example.com/submodel/1
+```
+
+The suites testing the lists themselves (`GetAll*`) still run and report missing endpoints.
+The discovery profile needs the `globalAssetId` of an AAS:
+
+<!-- no-check -->
+```sh
+aas_test_engines check_server https://my-server.com \
+    DiscoveryServiceSpecification/SSP-002 \
+    --asset-id https://example.com/asset/1 \
+    --aas-id https://example.com/aas/1
+```
 
 ## Python Module Interface
 <a name="python-interface"></a>

@@ -3,9 +3,9 @@ requires      = ["setuptools>=61.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "aas_test_engines"
-version = "1.0.3"
-description = "Official test tooling for the Asset Administration Shell"
+name = "aas-test-engine"
+version = "1.1.0"
+description = "Test tooling for the Asset Administration Shell 3.0 and 3.1, fork of the IDTA aas-test-engines"
 readme = "README.md"
 classifiers = [
     "Programming Language :: Python",
@@ -16,7 +16,8 @@ requires-python = ">=3.6"
 dynamic = ["dependencies"]
 
 [project.urls]
-Homepage = "https://github.com/admin-shell-io/aas-test-engines"
+Homepage = "https://github.com/Alaettin/aas-test-engine"
+Upstream = "https://github.com/admin-shell-io/aas-test-engines"
 
 [project.scripts]
 aas_test_engines = "aas_test_engines.__main__:main"
