@@ -111,7 +111,8 @@ for param in params:
         host=f"{HOST}{param.url}",
         remove_path_prefix=param.remove_path_prefix,
     )
-    conf = config.CheckApiConfig(param.suite)
+    # The demo server and these expectations are AAS 3.0
+    conf = config.CheckApiConfig(param.suite, version="3.0")
     result, mat = api.execute_tests(client, conf)
     mat.print()
     with open("output.html", "w") as f:

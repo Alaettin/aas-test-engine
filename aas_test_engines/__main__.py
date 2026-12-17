@@ -3,6 +3,7 @@ import sys
 import os
 import json
 from aas_test_engines import api, config, file, http
+from aas_test_engines.exception import AasTestToolsException
 from enum import Enum
 from typing import Tuple
 
@@ -97,6 +98,24 @@ def run_api_test(argv):
     parser.add_argument("--no-verify", action="store_true", help="do not check TLS certificate")
     parser.add_argument("--filter", type=config.TestCaseFilter, default=None)
     parser.add_argument(
+        "--aas-id",
+        type=str,
+        default=None,
+        help="id of the AAS to test with instead of the first entry of GET /shells (3.1 only)",
+    )
+    parser.add_argument(
+        "--submodel-id",
+        type=str,
+        default=None,
+        help="id of the submodel to test with instead of looking it up (3.1 only)",
+    )
+    parser.add_argument(
+        "--asset-id",
+        type=str,
+        default=None,
+        help="globalAssetId to test the discovery with (3.1 only)",
+    )
+    parser.add_argument(
         "--remove-path-prefix",
         type=str,
         default="",
@@ -139,9 +158,16 @@ def run_api_test(argv):
         version=args.version,
         dry=args.dry,
         filter=args.filter,
+        aas_id=args.aas_id,
+        submodel_id=args.submodel_id,
+        asset_id=args.asset_id,
     )
 
-    result, mat = api.execute_tests(client, conf)
+    try:
+        result, mat = api.execute_tests(client, conf)
+    except AasTestToolsException as e:
+        sys.stderr.write(f"{e}\n")
+        sys.exit(1)
     if args.output == OutputFormats.TEXT:
         result.dump()
     elif args.output == OutputFormats.HTML:

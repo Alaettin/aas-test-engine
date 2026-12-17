@@ -14,48 +14,53 @@ from .interfaces import (
     submodel,
     description,
     serialization,
+    discovery,
 )
-from .interfaces.shared import ApiTestSuite, Base64String
+from .interfaces.shared import ApiTestSuite, Base64String, StartIds
 from .generate import generate_calls
 
 
 SSP_PREFIX = "https://admin-shell.io/aas/API/3/1/"
 
 
-def no_prefix(client: HttpClient):
+def no_prefix(client: HttpClient, start_ids: StartIds):
     return ""
 
 
-def aas_prefix(client: HttpClient):
+def aas_prefix(client: HttpClient, start_ids: StartIds):
     return "/aas"
 
 
-def aas_submodel_prefix(client: HttpClient):
-    shell = aas.get_shell(client)
-    submodel_id = Base64String(shell.submodels[0].keys[0].value.raw_value)
-    return f"/aas/submodels/{submodel_id}"
+def aas_submodel_prefix(client: HttpClient, start_ids: StartIds):
+    if start_ids.submodel_id is not None:
+        submodel_id = start_ids.submodel_id
+    else:
+        shell = aas.get_shell(client.descend(aas_prefix(client, start_ids)))
+        submodel_id = shell.submodels[0].keys[0].value.raw_value
+    return f"/aas/submodels/{Base64String(submodel_id)}"
 
 
-def aas_repo_prefix(client: HttpClient):
-    result = aas_repo.get_all_shells(client, limit=1)
-    id = Base64String(result.result[0].id.raw_value)
+def aas_repo_prefix(client: HttpClient, start_ids: StartIds):
+    id = Base64String(aas_repo.known_aas_id(client, start_ids))
     return f"/shells/{id}"
 
 
-def aas_repo_submodel_prefix(client: HttpClient):
-    result = aas_repo.get_all_shells(client, limit=1)
-    id = Base64String(result.result[0].id.raw_value)
-    sid = Base64String(result.result[0].submodels[0].keys[0].value.raw_value)
+def aas_repo_submodel_prefix(client: HttpClient, start_ids: StartIds):
+    id = Base64String(aas_repo.known_aas_id(client, start_ids))
+    sid = Base64String(aas_repo.known_submodel_id_of_aas(client, start_ids))
     return f"/shells/{id}/submodels/{sid}"
 
 
-def submodel_repo_submodel_prefix(client: HttpClient):
-    result = submodel_repo.get_all_submodels(client, limit=1)
-    submodel_id = Base64String(result.result[0].id.raw_value)
-    return f"/submodels/{submodel_id}"
+def submodel_repo_submodel_prefix(client: HttpClient, start_ids: StartIds):
+    if start_ids.submodel_id is not None:
+        submodel_id = start_ids.submodel_id
+    else:
+        result = submodel_repo.get_all_submodels(client, limit=1)
+        submodel_id = result.result[0].id.raw_value
+    return f"/submodels/{Base64String(submodel_id)}"
 
 
-def submodel_prefix(client: HttpClient):
+def submodel_prefix(client: HttpClient, start_ids: StartIds):
     return "/submodel"
 
 
@@ -169,6 +174,12 @@ available_suites: Dict[str, List[Tuple[callable, ApiTestSuite]]] = {
         (submodel_prefix, serialization.GenerateSerializationSuite),
         (no_prefix, description.GetDescriptionTestSuite),
     ],
+    # New in this fork, see interfaces/discovery.py
+    f"{SSP_PREFIX}DiscoveryServiceSpecification/SSP-002": [
+        (no_prefix, discovery.SearchAasIdsByAssetLinkTestSuite),
+        (no_prefix, discovery.GetAllAssetLinksByIdTestSuite),
+        (no_prefix, description.GetDescriptionTestSuite),
+    ],
 }
 
 
@@ -232,6 +243,8 @@ def execute_tests(client: HttpClient, conf: CheckApiConfig) -> Tuple[AasTestResu
         if not _check_server(conf.dry, client):
             return result_root, mat
 
+        start_ids = StartIds(conf.aas_id, conf.submodel_id, conf.asset_id)
+
         # Check individual operations
         for prefix_provider, test_suite_class in test_suites:
             if conf.filter and not conf.filter.selects(test_suite_class.operation):
@@ -245,9 +258,9 @@ def execute_tests(client: HttpClient, conf: CheckApiConfig) -> Tuple[AasTestResu
                     continue
 
                 with start("Setup") as result_setup:
-                    prefix = prefix_provider(client)
+                    prefix = prefix_provider(client, start_ids)
                     sub_client = client.descend(prefix)
-                    test_suite: ApiTestSuite = test_suite_class(sub_client, conf.suite)
+                    test_suite: ApiTestSuite = test_suite_class(sub_client, conf.suite, start_ids)
                     test_suite.setup()
 
                 if result_setup.ok():

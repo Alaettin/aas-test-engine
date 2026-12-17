@@ -8,7 +8,7 @@ from .shared import (
 )
 from aas_test_engines.http import Request
 from aas_test_engines.result import Level
-from .aas_repo import get_all_shells, Base64String
+from .aas_repo import known_aas_id, known_submodel_id_of_aas, Base64String
 from aas_test_engines.test_cases.v3_1.model import r_environment, Environment
 
 
@@ -16,9 +16,8 @@ class GenerateSerializationSuite(ApiTestSuite):
     operation = "GenerateSerializationByIds"
 
     def setup(self):
-        shells = get_all_shells(self.client, limit=1)
-        self.valid_id = Base64String(shells.result[0].id.raw_value)
-        self.valid_submod_id = Base64String(shells.result[0].submodels[0].keys[0].value.raw_value)
+        self.valid_id = Base64String(known_aas_id(self.client, self.start_ids))
+        self.valid_submod_id = Base64String(known_submodel_id_of_aas(self.client, self.start_ids))
 
     def _invoke(self, aas_id, submodel_id, include_cds, reflection, status):
         request = Request(

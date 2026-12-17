@@ -21,7 +21,8 @@ r_service_spec, _ = reflect(ServiceDescription)
 
 
 class GetDescriptionTestSuite(ApiTestSuite):
-    operation = "GetDescription"
+    # V3.1: renamed from GetDescription
+    operation = "GetSelfDescription"
 
     def invoke_success(self) -> ServiceDescription:
         request = Request(path="/description")

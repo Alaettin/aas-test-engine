@@ -29,4 +29,6 @@ def execute_tests(client: HttpClient, conf: CheckApiConfig) -> Tuple[AasTestResu
         module = _versions[version]
     except KeyError:
         raise AasTestToolsException(f"Unknown version {version}, must be one of {list(_versions)}")
+    if version == "3.0" and conf.has_start_ids():
+        raise AasTestToolsException("Start IDs (aas_id, submodel_id, asset_id) require version 3.1")
     return module.execute_tests(client, conf)

@@ -13,6 +13,7 @@ from .shared import (
     _assert,
     r_error_result,
     ErrorResult,
+    StartIds,
 )
 
 
@@ -49,6 +50,25 @@ def get_all_shells(
         },
     )
     return invoke_and_decode(client, request, r_get_all_shells_response, {200})
+
+
+def known_aas_id(client: HttpClient, start_ids: StartIds) -> str:
+    """The id of the AAS to test with: the given one, otherwise the first one listed"""
+    if start_ids.aas_id is not None:
+        return start_ids.aas_id
+    return get_all_shells(client, limit=1).result[0].id.raw_value
+
+
+def known_submodel_id_of_aas(client: HttpClient, start_ids: StartIds) -> str:
+    """The id of a submodel of the AAS to test with: the given one, otherwise the first one the AAS refers to"""
+    if start_ids.submodel_id is not None:
+        return start_ids.submodel_id
+    if start_ids.aas_id is not None:
+        request = Request(path=f"/shells/{Base64String(start_ids.aas_id)}")
+        shell = invoke_and_decode(client, request, r_asset_administration_shell, {200})
+    else:
+        shell = get_all_shells(client, limit=1).result[0]
+    return shell.submodels[0].keys[0].value.raw_value
 
 
 class GetAllAasTestSuiteBase(ApiTestSuite):
@@ -182,8 +202,7 @@ class GetAasByIdTestSuite(ApiTestSuite):
     operation = "GetAssetAdministrationShellById"
 
     def setup(self):
-        shells = get_all_shells(self.client, limit=1)
-        self.valid_id = shells.result[0].id.raw_value
+        self.valid_id = known_aas_id(self.client, self.start_ids)
 
     def invoke_success(self, aas_id: Base64String) -> AssetAdministrationShell:
         request = Request(path=f"/shells/{aas_id}")
@@ -205,8 +224,7 @@ class GetAasByIdReferenceTestSuite(ApiTestSuite):
     operation = "GetAssetAdministrationShellById-Reference"
 
     def setup(self):
-        shells = get_all_shells(self.client, limit=1)
-        self.valid_id = shells.result[0].id.raw_value
+        self.valid_id = known_aas_id(self.client, self.start_ids)
 
     def invoke_success(self, aas_id: Base64String) -> Reference:
         request = Request(path=f"/shells/{aas_id}/$reference")

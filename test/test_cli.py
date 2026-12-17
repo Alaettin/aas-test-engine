@@ -77,3 +77,32 @@ class CheckServerCli(TestCase):
     def test_unknown_version(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.invoke(["https://localhost:5000", "SSP-002", "--version", "9.9", "--dry"])
+
+    def test_dry_start_ids(self):
+        self.invoke(
+            [
+                "https://localhost:5000",
+                "DiscoveryServiceSpecification/SSP-002",
+                "--aas-id",
+                "urn:example:aas:1",
+                "--submodel-id",
+                "urn:example:submodel:1",
+                "--asset-id",
+                "urn:example:asset:1",
+                "--dry",
+            ]
+        )
+
+    def test_start_ids_require_v3_1(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.invoke(
+                [
+                    "https://localhost:5000",
+                    "AssetAdministrationShellRepositoryServiceSpecification/SSP-002",
+                    "--version",
+                    "3.0",
+                    "--aas-id",
+                    "urn:example:aas:1",
+                    "--dry",
+                ]
+            )

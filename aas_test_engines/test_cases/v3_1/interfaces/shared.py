@@ -139,12 +139,25 @@ class AssetId:
         return base64_urlsafe(json.dumps(data))
 
 
+@dataclass
+class StartIds:
+    """
+    Identifiers to test with. Each one that is not given is looked up as in the
+    upstream engine (e.g. the first entry of GET /shells), which requires the list endpoints.
+    """
+
+    aas_id: Optional[str] = None
+    submodel_id: Optional[str] = None
+    asset_id: Optional[str] = None
+
+
 class ApiTestSuite:
     operation = "?"
 
-    def __init__(self, client: HttpClient, profile: str):
+    def __init__(self, client: HttpClient, profile: str, start_ids: Optional[StartIds] = None):
         self.client = client
         self.profile = profile
+        self.start_ids = start_ids or StartIds()
         self.valid_arguments: Dict[str, any] = {}
 
     def setup(self):

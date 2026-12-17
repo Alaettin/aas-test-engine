@@ -38,3 +38,10 @@ class CheckApiConfig:
     version: Optional[str] = None
     dry: bool = False
     filter: Optional[TestCaseFilter] = None
+    # Start IDs (version 3.1 only): test with these instead of looking them up via GET /shells and GET /submodels
+    aas_id: Optional[str] = None
+    submodel_id: Optional[str] = None
+    asset_id: Optional[str] = None
+
+    def has_start_ids(self) -> bool:
+        return any(i is not None for i in (self.aas_id, self.submodel_id, self.asset_id))
